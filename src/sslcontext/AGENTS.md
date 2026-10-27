@@ -35,6 +35,7 @@ def create_context(
     minimum_version: ssl.TLSVersion | None = None,
     maximum_version: ssl.TLSVersion | None = None,
     alpn: Iterable[str] | None = None,
+    strict: bool | None = None,
 ) -> ssl.SSLContext
 ```
 
@@ -55,6 +56,14 @@ context with a certificate is an mTLS context in one call:
 ```python
 ctx = sslcontext.create_context(ca="ca.pem", certificate="client.pem", key="client.key")
 ```
+
+`strict` sets (`True`) or clears (`False`) `ssl.VERIFY_X509_STRICT` and
+nothing else; `None` keeps the interpreter's default, which is strict from
+Python 3.13 (so a chain accepted on 3.12 can fail on 3.13). From OpenSSL 3.0
+strict checking refuses a CA without key usage or subject key identifier, or
+whose basicConstraints is not critical, and a leaf without an authority key
+identifier; OpenSSL 1.1.1's strict mode does not check these. Any other
+value is a `TypeError`.
 
 `VerifyLike` is the exported alias for the `verify` type.
 
@@ -86,7 +95,7 @@ def system_context(*, selector: ClientCertificateSelector | bool | None = None,
                    pin: PinSource = None, verify=None, ca=None, cafile=None,
                    capath=None, cadata=None, certificate=None, key=None,
                    password=None, identity=None, minimum_version=None,
-                   maximum_version=None, alpn=None) -> ssl.SSLContext
+                   maximum_version=None, alpn=None, strict=None) -> ssl.SSLContext
 def system_selector(*, pin: PinSource = None, choose: Chooser | None = None,
                     rules: Iterable[AutoSelectRule] = (), browser_policy: bool = True,
                     remember: bool = True, cache_ttl: float = 60.0
@@ -101,7 +110,9 @@ macOS) on Python 3.10+, and by OpenSSL over the default store on 3.9
 (on macOS with the Keychain's trust anchors added: the system roots and
 those an administrator or the user trusted, none marked "deny")
 (truststore needs 3.10); `verify`/`ca`/`cafile`/`capath`/`cadata` replace
-that trust exactly as for `create_context`. When a server asks for a client
+that trust exactly as for `create_context`. `strict` is `create_context`'s;
+where the OS verifies (Windows and macOS, 3.10+, no custom trust) it has no
+effect. When a server asks for a client
 certificate, `selector` answers (default `system_selector(pin=pin)`;
 `False`: never send one). A `certificate` (+ `key`, `password`) or
 `identity` is loaded as by `create_context` and is then the certificate

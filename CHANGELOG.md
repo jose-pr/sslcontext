@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `create_context(strict=...)` and `system_context(strict=...)` set (`True`) or
+  clear (`False`) strict X.509 checking (`ssl.VERIFY_X509_STRICT`), which Python
+  3.13 turned on by default, instead of inheriting the interpreter's choice.
+  `None`, the default, keeps it. OpenSSL 1.1.1's strict mode checks less than
+  OpenSSL 3's, so a chain it accepts can still fail on OpenSSL 3.
+
 ## [2.1.2] - 2026-10-28
 
 ### Fixed
