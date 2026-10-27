@@ -31,6 +31,7 @@ def create_context(
     minimum_version: ssl.TLSVersion | None = None,
     maximum_version: ssl.TLSVersion | None = None,
     alpn: Iterable[str] | None = None,
+    strict: bool | None = None,
 ) -> ssl.SSLContext:
     """A context for ``purpose`` ``"client"`` or ``"server"``.
 
@@ -51,6 +52,13 @@ def create_context(
     :func:`load_pem` does; ``identity`` (an :class:`Identity`) as
     :func:`load_identity` does. ``SSLKEYLOGFILE`` is honoured as by
     :func:`ssl.create_default_context`.
+
+    ``strict`` sets (``True``) or clears (``False``) OpenSSL's strict X.509
+    checking, ``ssl.VERIFY_X509_STRICT``; ``None`` keeps the interpreter's
+    default, which is strict from Python 3.13. Strict checking refuses a CA
+    without key usage or a subject key identifier, or whose basicConstraints
+    is not critical, and a leaf without an authority key identifier, from
+    OpenSSL 3.0; OpenSSL 1.1.1's strict mode does not check these.
     """
     try:
         ssl_purpose = _PURPOSES[purpose]
@@ -81,6 +89,7 @@ def create_context(
     )
     if der:
         context.load_verify_locations(cadata=der)
+    set_strict(context, strict)
     if purpose == "client":
         if verify is False:
             context.check_hostname = False
@@ -104,3 +113,13 @@ def create_context(
 
         load_identity(context, identity)
     return context
+
+
+def set_strict(context: ssl.SSLContext, strict: bool | None) -> None:
+    """Set or clear ``VERIFY_X509_STRICT``; ``None`` leaves it as it is."""
+    if strict is True:
+        context.verify_flags |= ssl.VERIFY_X509_STRICT
+    elif strict is False:
+        context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    elif strict is not None:
+        raise TypeError(f"strict must be a bool or None, not {type(strict).__name__}")

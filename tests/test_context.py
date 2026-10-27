@@ -70,6 +70,63 @@ def test_verify_path_and_cafile_together_is_a_value_error():
         sslcontext.create_context(verify=str(DATA / "ca.pem"), cafile=DATA / "ca.pem")
 
 
+def test_strict_none_keeps_the_interpreter_default():
+    default = ssl.create_default_context().verify_flags
+    assert sslcontext.create_context().verify_flags == default
+
+
+def test_strict_sets_and_clears_only_x509_strict():
+    default = ssl.create_default_context().verify_flags
+    on = sslcontext.create_context(strict=True).verify_flags
+    off = sslcontext.create_context(strict=False).verify_flags
+    assert on == default | ssl.VERIFY_X509_STRICT
+    assert off == default & ~ssl.VERIFY_X509_STRICT
+
+
+def test_strict_must_be_a_bool():
+    with pytest.raises(TypeError):
+        sslcontext.create_context(strict="yes")
+
+
+class _LaxServerCertificate:
+    """A chain strict X.509 checking refuses: the CA has no key usage, no
+    subject key identifier and a non-critical basicConstraints; the leaf has
+    no authority key identifier."""
+
+    def load_into(self, context):
+        context.load_cert_chain(DATA / "lax-server.pem", DATA / "lax-server.key")
+
+
+# OpenSSL 1.1.1's strict mode has none of these checks; 3.0 added them.
+_strict_checks_extensions = pytest.mark.skipif(
+    ssl.OPENSSL_VERSION.startswith("LibreSSL") or ssl.OPENSSL_VERSION_INFO < (3,),
+    reason="strict mode checks certificate extensions from OpenSSL 3.0",
+)
+
+
+@pytest.mark.parametrize(
+    "strict", [False, pytest.param(True, marks=_strict_checks_extensions)]
+)
+def test_strict_decides_whether_a_lax_chain_verifies(strict):
+    from conftest import TLSServer
+
+    context = sslcontext.create_context(ca=DATA / "lax-ca.pem", strict=strict)
+    sslcontext.load_pem(context, data("client-ec.pem"), data("client-ec.key"))
+    with TLSServer(certificate=_LaxServerCertificate()) as server:
+        if strict:
+            with pytest.raises(ssl.SSLCertVerificationError):
+                server.handshake(context)
+        else:
+            assert server.handshake(context).client_cn == "client-ec"
+
+
+def test_the_system_context_passes_strict_on():
+    context = sslcontext.system_context(cafile=DATA / "ca.pem", strict=False)
+    assert not context.verify_flags & ssl.VERIFY_X509_STRICT
+    context = sslcontext.system_context(selector=False, strict=True)
+    assert context.verify_flags & ssl.VERIFY_X509_STRICT
+
+
 class _Wrapper(ssl.SSLContext):
     """Shaped like truststore.SSLContext: every handshake goes to an inner context."""
 

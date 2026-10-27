@@ -9,7 +9,7 @@ import sys
 import warnings
 from typing import TYPE_CHECKING, Any, Iterable, List, Optional, Union
 
-from ._context import VerifyLike, create_context
+from ._context import VerifyLike, create_context, set_strict
 from ._pin import PinSource
 from ._select import AutoSelectRule, Chooser, ClientCertificateSelector
 from ._sources import CertificatesLike, KeyLike
@@ -116,6 +116,7 @@ def system_context(
     minimum_version: Optional[ssl.TLSVersion] = None,
     maximum_version: Optional[ssl.TLSVersion] = None,
     alpn: Optional[Iterable[str]] = None,
+    strict: Optional[bool] = None,
 ) -> ssl.SSLContext:
     """A client context that behaves as the system's own clients do.
 
@@ -132,6 +133,10 @@ def system_context(
     default selector is not installed unless ``selector`` asks for it. TLS
     1.3 post-handshake requests are accepted. One context serves every
     server and may be shared between threads.
+
+    ``strict`` is :func:`create_context`'s. It has no effect where the
+    operating system verifies (Windows and macOS, Python 3.10+, no custom
+    trust): only OpenSSL reads ``VERIFY_X509_STRICT``.
     """
     custom_trust = any(
         value is not None for value in (verify, ca, cafile, capath, cadata)
@@ -139,6 +144,7 @@ def system_context(
     truststore_class = None if custom_trust else _truststore()
     if truststore_class is not None:
         context = truststore_class(ssl.PROTOCOL_TLS_CLIENT)
+        set_strict(context, strict)
         if minimum_version is not None:
             context.minimum_version = minimum_version
         if maximum_version is not None:
@@ -170,6 +176,7 @@ def system_context(
             minimum_version=minimum_version,
             maximum_version=maximum_version,
             alpn=alpn,
+            strict=strict,
         )
         if not custom_trust and sys.platform == "darwin":
             _load_macos_anchors(context)
