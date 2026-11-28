@@ -70,9 +70,28 @@ def test_verify_path_and_cafile_together_is_a_value_error():
         sslcontext.create_context(verify=str(DATA / "ca.pem"), cafile=DATA / "ca.pem")
 
 
-def test_strict_none_keeps_the_interpreter_default():
-    default = ssl.create_default_context().verify_flags
-    assert sslcontext.create_context().verify_flags == default
+def test_strict_none_clears_x509_strict_on_every_interpreter():
+    assert not sslcontext.create_context().verify_flags & ssl.VERIFY_X509_STRICT
+
+
+@pytest.mark.skipif(
+    not ssl.create_default_context().verify_flags & ssl.VERIFY_X509_STRICT,
+    reason="the interpreter does not set VERIFY_X509_STRICT by default (3.13+)",
+)
+def test_the_default_differs_from_the_interpreters_strict_default():
+    assert ssl.create_default_context().verify_flags & ssl.VERIFY_X509_STRICT
+    assert not sslcontext.create_context().verify_flags & ssl.VERIFY_X509_STRICT
+
+
+def test_clearing_strict_is_logged_at_debug(caplog):
+    with caplog.at_level("DEBUG", logger="sslcontext._context"):
+        sslcontext.create_context(strict=True)
+        quiet = len(caplog.records)
+        sslcontext.create_context()
+    # Logged only when the flag was set and is cleared (3.13+ defaults).
+    if ssl.create_default_context().verify_flags & ssl.VERIFY_X509_STRICT:
+        assert len(caplog.records) > quiet
+        assert "VERIFY_X509_STRICT" in caplog.records[-1].getMessage()
 
 
 def test_strict_sets_and_clears_only_x509_strict():
@@ -105,7 +124,7 @@ _strict_checks_extensions = pytest.mark.skipif(
 
 
 @pytest.mark.parametrize(
-    "strict", [False, pytest.param(True, marks=_strict_checks_extensions)]
+    "strict", [None, False, pytest.param(True, marks=_strict_checks_extensions)]
 )
 def test_strict_decides_whether_a_lax_chain_verifies(strict):
     from conftest import TLSServer
@@ -165,3 +184,23 @@ def test_a_real_truststore_context_sends_the_loaded_identity(short_lived_server)
     sslcontext.load_pem(context, data("client-ec.pem"), data("client-ec.key"))
     with TLSServer(certificate=issued) as server:
         assert server.handshake(context).client_cn == "client-ec"
+
+
+class _OptionsWithoutHighBit(ssl.SSLContext):
+    """Reports ``options`` as an interpreter whose ``ssl.Options`` cannot
+    represent SSL_OP_CRYPTOPRO_TLSEXT_BUG (bit 31) does."""
+
+    @property
+    def options(self):
+        return ssl.SSLContext.options.__get__(self) & ~(1 << 31)
+
+
+def test_ssl_ctx_pointer_ignores_option_bits_ssl_options_cannot_represent():
+    from sslcontext._openssl import openssl, ssl_ctx_pointer
+    from sslcontext._openssl._ctx import _representable_options
+
+    if _representable_options() & (1 << 31):
+        pytest.skip("this interpreter's ssl.Options represents bit 31")
+
+    context = _OptionsWithoutHighBit(ssl.PROTOCOL_TLS_CLIENT)
+    assert ssl_ctx_pointer(openssl(), context)

@@ -17,6 +17,18 @@ _HEADER = object.__basicsize__
 _VERIFY_BITS = {ssl.CERT_NONE: 0, ssl.CERT_OPTIONAL: 1, ssl.CERT_REQUIRED: 3}
 
 
+def _representable_options() -> int:
+    """The option bits ``ssl.Options`` can represent on this interpreter.
+
+    ``SSLContext.options`` reports only these (3.11's IntFlag drops
+    ``SSL_OP_CRYPTOPRO_TLSEXT_BUG``), so the cross-check cannot compare the rest.
+    """
+    bits = 0
+    for member in ssl.Options:
+        bits |= int(member)
+    return bits
+
+
 def handshake_context(context: ssl.SSLContext) -> ssl.SSLContext:
     """The context whose ``SSL_CTX`` performs ``context``'s handshakes.
 
@@ -46,7 +58,7 @@ def ssl_ctx_pointer(lib: OpenSSL, context: ssl.SSLContext) -> int:
         raise UnsupportedOpenSSLError("this interpreter's SSLContext holds no SSL_CTX")
     mask = (
         (1 << 64) - 1 if lib.is_v3 else (1 << (8 * ctypes.sizeof(ctypes.c_ulong))) - 1
-    )
+    ) & _representable_options()
     # OpenSSL's verify bits: PEER=1, FAIL_IF_NO_PEER_CERT=2 (higher bits vary).
     expected_mode = _VERIFY_BITS[context.verify_mode]
     if (lib.SSL_CTX_get_options(pointer) & mask) != (int(context.options) & mask) or (

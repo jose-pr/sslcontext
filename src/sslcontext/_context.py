@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import ssl
 from typing import Any, Iterable, Optional, Union
@@ -9,6 +10,8 @@ from typing import Any, Iterable, Optional, Union
 from ._sources import CertificatesLike, KeyLike, pem_and_der, read_sources
 
 __all__ = ["create_context", "VerifyLike"]
+
+_log = logging.getLogger(__name__)
 
 VerifyLike = Union[bool, str, "os.PathLike[str]", None]
 """``True``/``False``, or a CA bundle file or hashed CA directory to trust."""
@@ -54,8 +57,11 @@ def create_context(
     :func:`ssl.create_default_context`.
 
     ``strict`` sets (``True``) or clears (``False``) OpenSSL's strict X.509
-    checking, ``ssl.VERIFY_X509_STRICT``; ``None`` keeps the interpreter's
-    default, which is strict from Python 3.13. Strict checking refuses a CA
+    checking, ``ssl.VERIFY_X509_STRICT``. ``None``, the default, clears it on
+    every interpreter, as Python before 3.13 did (3.13 made it the default), so
+    a certificate lacking e.g. the authority key identifier verifies against a
+    custom trust anchor; the chain, the validity period and the host name are
+    still verified, and the clearing is logged at debug level. Strict checking refuses a CA
     without key usage or a subject key identifier, or whose basicConstraints
     is not critical, and a leaf without an authority key identifier, from
     OpenSSL 3.0; OpenSSL 1.1.1's strict mode does not check these.
@@ -116,10 +122,12 @@ def create_context(
 
 
 def set_strict(context: ssl.SSLContext, strict: bool | None) -> None:
-    """Set or clear ``VERIFY_X509_STRICT``; ``None`` leaves it as it is."""
+    """Set (``True``) or clear (``False``, ``None``) ``VERIFY_X509_STRICT``."""
     if strict is True:
         context.verify_flags |= ssl.VERIFY_X509_STRICT
-    elif strict is False:
-        context.verify_flags &= ~ssl.VERIFY_X509_STRICT
-    elif strict is not None:
+    elif strict is None or strict is False:
+        if context.verify_flags & ssl.VERIFY_X509_STRICT:
+            _log.debug("clearing ssl.VERIFY_X509_STRICT (strict=%r)", strict)
+            context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    else:
         raise TypeError(f"strict must be a bool or None, not {type(strict).__name__}")
