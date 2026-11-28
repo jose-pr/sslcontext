@@ -9,11 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `create_context(strict=...)` and `system_context(strict=...)` set (`True`) or
-  clear (`False`) strict X.509 checking (`ssl.VERIFY_X509_STRICT`), which Python
-  3.13 turned on by default, instead of inheriting the interpreter's choice.
-  `None`, the default, keeps it. OpenSSL 1.1.1's strict mode checks less than
-  OpenSSL 3's, so a chain it accepts can still fail on OpenSSL 3.
+- `create_context(strict=...)` and `system_context(strict=...)` set (`True`) strict
+  X.509 checking (`ssl.VERIFY_X509_STRICT`), the opt-in for chains that must meet
+  OpenSSL 3's extension checks. OpenSSL 1.1.1's strict mode checks less.
+
+### Changed
+
+- Strict X.509 checking is off by default on every Python version, as before
+  3.13 made it the interpreter default. A server certificate without an
+  Authority Key Identifier now verifies against a custom trust anchor; the chain
+  and the host name are still verified. Clearing a flag the interpreter set is
+  logged at debug level. `strict=True` turns it on.
+
+### Fixed
+
+- `ssl_ctx_pointer` raised `UnsupportedOpenSSLError` on interpreters whose
+  `ssl.Options` cannot represent every option bit OpenSSL sets (CPython 3.11
+  drops `SSL_OP_CRYPTOPRO_TLSEXT_BUG`); the cross-check now ignores those bits.
 
 ## [2.1.2] - 2026-10-28
 
