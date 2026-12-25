@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-25
+
 ### Added
 
 - `create_context(strict=...)` and `system_context(strict=...)` set (`True`) strict
@@ -142,7 +144,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `openssl-engine` and `openssl-engine-capi` are superseded: OpenSSL 4 removed
   the ENGINE API they were built on.
 
-[Unreleased]: https://github.com/jose-pr/sslcontext/compare/v2.1.2...HEAD
+[Unreleased]: https://github.com/jose-pr/sslcontext/compare/v2.1.3...HEAD
+[2.1.3]: https://github.com/jose-pr/sslcontext/compare/v2.1.2...v2.1.3
 [2.1.2]: https://github.com/jose-pr/sslcontext/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/jose-pr/sslcontext/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/jose-pr/sslcontext/compare/v2.0.0...v2.1.0
