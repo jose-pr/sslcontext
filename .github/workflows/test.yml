@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   lint:
-    name: Format check
+    name: Lint and type-check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -38,6 +38,14 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Check formatting
         run: python -m black --check src/ tests/
+      - name: Type-check the package for every target platform
+        # mypy checks every per-platform branch whatever host it runs on, but
+        # resolves a platform-only name (ctypes.WinDLL, winreg) against the
+        # platform it targets, so one clean run says nothing about the others.
+        run: |
+          python -m mypy --platform linux src/sslcontext
+          python -m mypy --platform darwin src/sslcontext
+          python -m mypy --platform win32 src/sslcontext
 
   test:
     name: Test (py${{ matrix.python-version }}, ${{ matrix.os }})

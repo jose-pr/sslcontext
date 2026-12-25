@@ -27,7 +27,7 @@ dependencies = ['truststore>=0.10,<0.11; python_version >= "3.10"']
 [project.optional-dependencies]
 # The sslcontext command; only sslcontext.cli imports duho.
 cli = ["duho>=0.7.8,<0.8"]
-dev = ["black", "build", "pytest", "sslcontext[cli]"]
+dev = ["black", "build", "mypy<2", "pytest", "sslcontext[cli]"]
 docs = ["mkdocs", "mkdocs-material", "mkdocstrings[python]"]
 
 [project.scripts]
@@ -49,6 +49,15 @@ exclude = ["*.local.*", "CLAUDE*"]
 
 [tool.black]
 target-version = ["py39"]
+
+[tool.mypy]
+python_version = "3.9"
+strict = true
+
+# Optional at runtime: the 3.9 type-check environment lacks both.
+[[tool.mypy.overrides]]
+module = ["cryptography.*", "truststore"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
