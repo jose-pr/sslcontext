@@ -175,6 +175,14 @@ def test_cryptoapi_keys_cannot_complete_tls13(legacy_certificate):
             server.handshake(context)
 
 
+def test_issuer_chains_are_built_from_what_is_cached():
+    from sslcontext.backends import _cng
+
+    # wincrypt.h's CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL: without it Windows
+    # fetches missing issuers over the network for every listed certificate.
+    assert _cng._CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL == 0x4
+
+
 def test_unknown_thumbprint_is_not_found():
     with pytest.raises(sslcontext.IdentityNotFoundError):
         CNGBackend().find_identity(thumbprint="00" * 20)
