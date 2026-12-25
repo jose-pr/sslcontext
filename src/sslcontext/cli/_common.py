@@ -54,7 +54,7 @@ class SourceCommand(Cmd):
         if self.backend == "system":
             return system_sources(pin=self.pin_source())
         try:
-            backend_class = get(self.backend)
+            backend_class: Any = get(self.backend)
         except ValueError as error:
             raise CommandError(str(error), 2) from None
         if self.backend == "cng":

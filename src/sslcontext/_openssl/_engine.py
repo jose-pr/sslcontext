@@ -92,7 +92,7 @@ class _Engine:
     def _method(self, nid: int) -> int:
         lib = self.lib
         source = lib.EVP_PKEY_meth_find(nid)
-        method = lib.EVP_PKEY_meth_new(nid, 0)
+        method: int = lib.EVP_PKEY_meth_new(nid, 0)
         if not source or not method:
             raise UnsupportedOpenSSLError(
                 f"no pkey method for {nid}: {drain_errors(lib)}"
@@ -184,6 +184,7 @@ class _Engine:
         """A fresh copy of the record's public key, bound to the engine."""
         lib = self.lib
         record = _keys.lookup(handle)
+        assert record is not None
         encoded = c_void_p()
         size = lib.i2d_PUBKEY(record.public, ctypes.byref(encoded))
         if size <= 0:
@@ -192,7 +193,7 @@ class _Engine:
             )
         try:
             cursor = c_void_p(encoded.value)
-            key = lib.d2i_PUBKEY(None, ctypes.byref(cursor), size)
+            key: int = lib.d2i_PUBKEY(None, ctypes.byref(cursor), size)
         finally:
             lib.CRYPTO_free(encoded.value, b"", 0)
         if not key:

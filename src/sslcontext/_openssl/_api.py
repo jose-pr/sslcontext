@@ -22,7 +22,7 @@ from ctypes import (
     c_ulong,
     c_void_p,
 )
-from typing import Any
+from typing import Any, Callable
 
 from ._loader import find_libraries
 
@@ -213,6 +213,7 @@ class OpenSSL:
         # LibreSSL reports itself as version 2.0.0 to the ssl module.
         self.is_libressl = ssl.OPENSSL_VERSION.startswith("LibreSSL")
         self.is_v3 = self.version >= (3, 0) and not self.is_libressl
+        self.SSL_CTX_get_options: Callable[[int], int]
         if self.is_libressl:
             # A macro over SSL_CTX_ctrl(SSL_CTRL_OPTIONS) there.
             self.SSL_CTX_get_options = lambda ctx: self.SSL_CTX_ctrl(ctx, 32, 0, None)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Iterable, List, Union
+from typing import Any, Iterable, List, Tuple, Union
 
 __all__ = [
     "CertificateLike",
@@ -89,10 +89,11 @@ def _as_bytes(data: Any, what: str) -> bytes:
     raise TypeError(f"reading the {what} gave {type(data).__name__}, not bytes")
 
 
-def pem_and_der(blobs: Iterable[bytes]) -> tuple:
+def pem_and_der(blobs: Iterable[bytes]) -> Tuple[str, bytes]:
     """``(pem_text, der_bytes)``: PEM blobs joined as text, DER ones concatenated,
     as ``SSLContext.load_verify_locations(cadata=...)`` takes them."""
-    pem, der = [], []
+    pem: List[bytes] = []
+    der: List[bytes] = []
     for blob in blobs:
         (pem if is_pem(blob) else der).append(blob)
     text = "\n".join(b.decode("ascii").strip() for b in pem) + "\n" if pem else ""

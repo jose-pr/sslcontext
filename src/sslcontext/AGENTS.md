@@ -184,7 +184,7 @@ class AutoSelectRule:
     def matches(self, identity: Identity) -> bool
 
 def browser_policies() -> list[AutoSelectRule]
-def rules_from_policy(entries: Iterable[str | Mapping]) -> list[AutoSelectRule]
+def rules_from_policy(entries: Iterable[str | Mapping[str, Any]]) -> list[AutoSelectRule]
 ```
 
 `AutoSelectRule` is Chrome's and Edge's `AutoSelectCertificateForUrls` entry:

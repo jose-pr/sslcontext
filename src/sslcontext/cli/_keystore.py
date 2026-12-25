@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 from duho import CommandError, OutputArgs
 
+from .._identity import Identity
 from .._select import ClientCertificateSelector
 from ._common import SourceCommand, describe
 
@@ -33,7 +35,7 @@ class List(OutputArgs, SourceCommand):
         return 0
 
 
-def _lines(rows: list) -> str:
+def _lines(rows: list[dict[str, Any]]) -> str:
     lines = []
     for row in rows:
         usable = {True: "client", False: "no-client", None: "?"}[row["client_auth"]]
@@ -88,7 +90,7 @@ def _subject(der: bytes) -> str:
         return f"<unreadable: {error}>"
 
 
-def _pss(identity) -> object:
+def _pss(identity: Identity) -> object:
     try:
         return getattr(identity.signer, "supports_pss", True)
     except Exception as error:  # noqa: BLE001 - asking may open the key
@@ -96,5 +98,7 @@ def _pss(identity) -> object:
 
 
 class _NoSigner:
-    def sign(self, digest, **kwargs):  # pragma: no cover - never called
+    def sign(
+        self, digest: bytes, **kwargs: Any
+    ) -> bytes:  # pragma: no cover - never called
         raise NotImplementedError

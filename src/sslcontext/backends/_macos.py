@@ -7,19 +7,38 @@ import ctypes
 import errno
 import threading
 from ctypes import POINTER, byref, c_bool, c_char_p, c_int32, c_long, c_void_p
-from typing import Iterator, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Iterator, List, Optional, Sequence, Tuple
 
 from ..exceptions import KeystoreError
 
-__all__ = ["CF", "cf_data", "cf_string", "data_bytes", "frameworks", "string_text"]
+__all__ = [
+    "CF",
+    "cf_data",
+    "cf_string",
+    "data_bytes",
+    "frameworks",
+    "ref_value",
+    "string_text",
+]
 
 _SECURITY = "/System/Library/Frameworks/Security.framework/Security"
 _CORE_FOUNDATION = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
 _UTF8 = 0x08000100  # kCFStringEncodingUTF8
 
 
+def ref_value(pointer: c_void_p) -> int:
+    """The address a successful call stored in ``pointer``."""
+    if pointer.value is None:
+        raise KeystoreError(errno.EIO, "a Keychain call returned a null reference")
+    return pointer.value
+
+
 class CF:
     """The two frameworks with the signatures used here."""
+
+    if TYPE_CHECKING:
+        # The framework functions are set as attributes in __init__.
+        def __getattr__(self, name: str) -> Any: ...
 
     def __init__(self) -> None:
         try:
@@ -113,7 +132,7 @@ class CF:
             function.restype = restype
             function.argtypes = argtypes
             setattr(self, name, function)
-        self.boolean_true = c_void_p.in_dll(self.core, "kCFBooleanTrue").value
+        self.boolean_true = ref_value(c_void_p.in_dll(self.core, "kCFBooleanTrue"))
         self.key_callbacks = ctypes.addressof(
             c_void_p.in_dll(self.core, "kCFTypeDictionaryKeyCallBacks")
         )
@@ -128,7 +147,7 @@ class CF:
         """A ``CFStringRef`` constant exported by Security.framework."""
         return c_void_p.in_dll(self.security, name).value  # type: ignore[return-value]
 
-    def dictionary(self, pairs: Sequence[tuple]) -> int:
+    def dictionary(self, pairs: Sequence[Tuple[int, int]]) -> int:
         keys = (c_void_p * len(pairs))(*(k for k, _ in pairs))
         values = (c_void_p * len(pairs))(*(v for _, v in pairs))
         return self.CFDictionaryCreate(  # type: ignore[no-any-return]
@@ -151,7 +170,7 @@ class CF:
             if text:
                 self.CFRelease(text)
 
-    def error_text(self, error: int) -> tuple:
+    def error_text(self, error: int) -> Tuple[int, str]:
         """``(code, description)`` of a ``CFErrorRef``, which is released."""
         try:
             code = self.CFErrorGetCode(error)

@@ -14,7 +14,7 @@ from .._identity import Identity, Padding
 from .._pin import KEYSTORE_PROMPT, PinRequest, PinSource, resolve_pin
 from ..exceptions import KeystoreError, SigningError
 from . import Backend
-from ._macos import CF, cf_data, data_bytes, frameworks, string_text
+from ._macos import CF, cf_data, data_bytes, frameworks, ref_value, string_text
 
 __all__ = ["KeychainBackend"]
 
@@ -205,7 +205,7 @@ class KeychainBackend(Backend):
                 cf.CFRelease(reference)
 
     def _identity_refs(self, cf: CF) -> List[int]:
-        queries = [[]]
+        queries: List[List[Tuple[int, int]]] = [[]]
         search: Optional[int] = None
         if self.keychain is not None:
             # SecKeychainOpen accepts a path that does not exist.
@@ -217,7 +217,7 @@ class KeychainBackend(Backend):
                 raise KeystoreError(
                     errno.ENOENT, f"{self.keychain}: {cf.message(status)}"
                 )
-            search = cf.array([keychain.value])
+            search = cf.array([ref_value(keychain)])
             cf.CFRelease(keychain.value)
             queries = [[(cf.constant("kSecMatchSearchList"), search)]]
         else:  # the search list, then the tokens a smart card exposes
@@ -256,7 +256,7 @@ class KeychainBackend(Backend):
                         errno.EIO, f"Keychain search failed: {cf.message(status)}"
                     )
                 try:
-                    for reference in cf.items(result.value):
+                    for reference in cf.items(ref_value(result)):
                         der = _certificate_der(cf, reference)
                         if der is not None and der not in seen:
                             seen.add(der)
@@ -273,13 +273,14 @@ class KeychainBackend(Backend):
         status = cf.SecIdentityCopyCertificate(reference, byref(certificate))
         if status != 0:
             raise KeystoreError(errno.EIO, cf.message(status))
+        leaf = ref_value(certificate)
         try:
-            der = data_bytes_of(cf, certificate.value)
-            summary = cf.SecCertificateCopySubjectSummary(certificate.value)
+            der = data_bytes_of(cf, leaf)
+            summary = cf.SecCertificateCopySubjectSummary(leaf)
             label = string_text(cf, summary) if summary else ""
             if summary:
                 cf.CFRelease(summary)
-            chain = _chain(cf, certificate.value)
+            chain = _chain(cf, leaf)
         finally:
             cf.CFRelease(certificate.value)
         return Identity(
@@ -299,8 +300,9 @@ def _certificate_der(cf: CF, identity: int) -> Optional[bytes]:
     certificate = c_void_p()
     if cf.SecIdentityCopyCertificate(identity, byref(certificate)) != 0:
         return None
+    leaf = ref_value(certificate)
     try:
-        return data_bytes_of(cf, certificate.value)
+        return data_bytes_of(cf, leaf)
     finally:
         cf.CFRelease(certificate.value)
 
@@ -338,4 +340,4 @@ def _self_signed(der: bytes) -> bool:
     from .._openssl._objects import certificate_fields
 
     fields = certificate_fields(openssl(), der)
-    return fields["subject"] == fields["issuer"]
+    return bool(fields["subject"] == fields["issuer"])

@@ -3,6 +3,8 @@ and a certificate's key usages."""
 
 from __future__ import annotations
 
+from typing import FrozenSet, List, Optional, Tuple
+
 __all__ = [
     "ANY_EXTENDED_KEY_USAGE",
     "CLIENT_AUTH",
@@ -51,7 +53,7 @@ CLIENT_AUTH = bytes.fromhex("2b06010505070302")  # 1.3.6.1.5.5.7.3.2
 ANY_EXTENDED_KEY_USAGE = bytes.fromhex("551d2500")  # 2.5.29.37.0
 
 
-def _element(data: bytes, offset: int) -> tuple:
+def _element(data: bytes, offset: int) -> Tuple[int, int, int]:
     """``(tag, content start, content end)`` of the DER element at ``offset``."""
     tag = data[offset]
     size = data[offset + 1]
@@ -66,8 +68,8 @@ def _element(data: bytes, offset: int) -> tuple:
     return tag, start, end
 
 
-def _children(data: bytes, start: int, end: int) -> list:
-    out = []
+def _children(data: bytes, start: int, end: int) -> List[Tuple[int, int, int]]:
+    out: List[Tuple[int, int, int]] = []
     while start < end:
         element = _element(data, start)
         out.append(element)
@@ -75,7 +77,9 @@ def _children(data: bytes, start: int, end: int) -> list:
     return out
 
 
-def certificate_usages(der: bytes) -> tuple:
+def certificate_usages(
+    der: bytes,
+) -> Tuple[Optional[FrozenSet[bytes]], Optional[int]]:
     """``(extended_key_usages, key_usage)`` of a DER certificate.
 
     ``extended_key_usages`` is a frozenset of DER OID bodies, ``None`` when the
@@ -84,7 +88,8 @@ def certificate_usages(der: bytes) -> tuple:
     """
     _, start, end = _element(der, 0)
     _, start, end = _children(der, start, end)[0]  # tbsCertificate
-    extended, usage = None, None
+    extended: Optional[FrozenSet[bytes]] = None
+    usage: Optional[int] = None
     for tag, inner_start, inner_end in _children(der, start, end):
         if tag != 0xA3:  # [3] extensions
             continue

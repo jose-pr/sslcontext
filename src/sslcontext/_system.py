@@ -7,7 +7,7 @@ import os
 import ssl
 import sys
 import warnings
-from typing import TYPE_CHECKING, Any, Iterable, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Iterable, List, Optional, Type, Union
 
 from ._context import VerifyLike, create_context, set_strict
 from ._pin import PinSource
@@ -86,7 +86,7 @@ def _load_macos_anchors(context: ssl.SSLContext) -> None:
             continue
 
 
-def _truststore() -> Optional[type]:
+def _truststore() -> Optional[Type[ssl.SSLContext]]:
     # truststore's import wraps a probe SSLObject without a host name, which
     # Python 3.10's later patch releases report as a DeprecationWarning.
     with warnings.catch_warnings():
@@ -97,7 +97,8 @@ def _truststore() -> Optional[type]:
             import truststore
         except ImportError:
             return None
-    return truststore.SSLContext  # type: ignore[no-any-return]
+    context_class: Type[ssl.SSLContext] = truststore.SSLContext
+    return context_class
 
 
 def system_context(
@@ -142,6 +143,7 @@ def system_context(
         value is not None for value in (verify, ca, cafile, capath, cadata)
     )
     truststore_class = None if custom_trust else _truststore()
+    context: ssl.SSLContext
     if truststore_class is not None:
         context = truststore_class(ssl.PROTOCOL_TLS_CLIENT)
         set_strict(context, strict)

@@ -14,7 +14,7 @@ import logging
 import os
 import plistlib
 import sys
-from typing import Iterable, Iterator, List, Mapping, Union
+from typing import Any, Iterable, Iterator, List, Mapping, Tuple, Union
 
 from ._select import AutoSelectRule
 
@@ -59,7 +59,9 @@ def _filter(spec: object) -> Union[Mapping[str, str], None]:
     return out
 
 
-def rules_from_policy(entries: Iterable[Union[str, Mapping]]) -> List[AutoSelectRule]:
+def rules_from_policy(
+    entries: Iterable[Union[str, Mapping[str, Any]]],
+) -> List[AutoSelectRule]:
     """Rules from policy entries (JSON text or decoded objects), in order.
     A malformed entry is logged and skipped, as the browsers skip it."""
     rules = []
@@ -86,6 +88,8 @@ def rules_from_policy(entries: Iterable[Union[str, Mapping]]) -> List[AutoSelect
 
 
 def _registry_entries() -> Iterator[str]:
+    if sys.platform != "win32":
+        raise OSError("the registry needs Windows")
     import winreg
 
     for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
@@ -108,11 +112,11 @@ def _registry_entries() -> Iterator[str]:
                 yield from (value for _, value in sorted(values))
 
 
-def _order(name: str) -> tuple:
+def _order(name: str) -> Tuple[int, int, str]:
     return (0, int(name), "") if name.isdigit() else (1, 0, name)
 
 
-def _json_entries() -> Iterator[object]:
+def _json_entries() -> Iterator[Union[str, Mapping[str, Any]]]:
     for directory in _POLICY_DIRS:
         for path in sorted(glob.glob(os.path.join(directory, "*.json"))):
             try:
@@ -126,7 +130,7 @@ def _json_entries() -> Iterator[object]:
                 yield from values
 
 
-def _plist_entries() -> Iterator[object]:
+def _plist_entries() -> Iterator[Union[str, Mapping[str, Any]]]:
     for pattern in _PLIST_GLOBS:
         for path in sorted(glob.glob(pattern)):
             try:
@@ -146,7 +150,7 @@ def browser_policies() -> List[AutoSelectRule]:
     browser's order. Empty when none is set; never raises for a policy that
     cannot be read."""
     if sys.platform == "win32":
-        entries: Iterable = _registry_entries()
+        entries: Iterable[Union[str, Mapping[str, Any]]] = _registry_entries()
     elif sys.platform == "darwin":
         entries = _plist_entries()
     else:

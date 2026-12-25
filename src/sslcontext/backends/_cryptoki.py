@@ -8,10 +8,11 @@ Windows every Cryptoki structure is packed to 1 byte.
 from __future__ import annotations
 
 import ctypes
+import errno
 import sys
 import threading
 from ctypes import POINTER, byref, c_char_p, c_ubyte, c_ulong, c_void_p
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, cast
 
 from ..exceptions import KeystoreError
 
@@ -161,7 +162,7 @@ _LOGGED_IN_STATES = {1, 3, 4}
 
 _P, _UL, _PUL = c_void_p, CK_ULONG, POINTER(CK_ULONG)
 # Position in CK_FUNCTION_LIST (after the version) and argument types.
-_FUNCTIONS = {
+_FUNCTIONS: Dict[str, Tuple[int, List[Any]]] = {
     "C_Initialize": (0, [_P]),
     "C_GetSlotList": (4, [c_ubyte, _PUL, _PUL]),
     "C_GetTokenInfo": (6, [_UL, POINTER(CK_TOKEN_INFO)]),
@@ -210,12 +211,18 @@ class Module:
         rv = get_list(byref(table))
         if rv != CKR_OK:
             raise CryptokiError("C_GetFunctionList", rv)
+        if table.value is None:
+            raise KeystoreError(
+                errno.EIO, f"PKCS#11 module {path!r} returned no function list"
+            )
         first = 2 if _PACK == 1 else ctypes.sizeof(c_void_p)
-        self._functions = {}
+        self._functions: Dict[str, Callable[..., int]] = {}
         for name, (index, argtypes) in _FUNCTIONS.items():
             address = c_void_p.from_address(
                 table.value + first + index * ctypes.sizeof(c_void_p)
             ).value
+            if address is None:
+                raise KeystoreError(errno.EIO, f"PKCS#11 module {path!r} lacks {name}")
             self._functions[name] = ctypes.CFUNCTYPE(CK_ULONG, *argtypes)(address)
         arguments = CK_C_INITIALIZE_ARGS(flags=CKF_OS_LOCKING_OK)
         rv = self._functions["C_Initialize"](byref(arguments))
@@ -311,15 +318,16 @@ def _template(values: Dict[int, object]) -> Tuple[object, List[object]]:
     keep: List[object] = []
     for slot, (kind, value) in zip(attributes, values.items()):
         if isinstance(value, bool):
-            data: object = ctypes.c_ubyte(int(value))
+            data: Any = ctypes.c_ubyte(int(value))
         elif isinstance(value, int):
             data = CK_ULONG(value)
         else:
-            data = ctypes.create_string_buffer(bytes(value), len(value))  # type: ignore[arg-type]
+            raw = bytes(cast(bytes, value))
+            data = ctypes.create_string_buffer(raw, len(raw))
         keep.append(data)
         slot.type = kind
-        slot.pValue = ctypes.cast(ctypes.pointer(data), c_void_p)  # type: ignore[arg-type]
-        slot.ulValueLen = ctypes.sizeof(data)  # type: ignore[arg-type]
+        slot.pValue = ctypes.cast(ctypes.pointer(data), c_void_p)
+        slot.ulValueLen = ctypes.sizeof(data)
     return attributes, keep
 
 

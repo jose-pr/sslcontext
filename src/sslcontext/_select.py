@@ -19,6 +19,7 @@ from typing import (
     Mapping,
     Optional,
     Sequence,
+    Set,
     Tuple,
     Union,
 )
@@ -314,7 +315,7 @@ class ClientCertificateSelector:
         identity: Identity,
         request: CertificateRequest,
         now: datetime.datetime,
-        wanted: set,
+        wanted: Set[bytes],
     ) -> bool:
         info = identity.info
         if not info.valid_at(now) or info.key_type not in request.key_types:
