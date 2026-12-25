@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Listing a Windows certificate store no longer goes to the network for
+  issuers a certificate names but the machine does not hold, which took
+  seconds per certificate and could outlast a server's handshake timeout
+  when `system_context` chose a client certificate. The chain is what is
+  held locally, as documented.
 - `ssl_ctx_pointer` raised `UnsupportedOpenSSLError` on interpreters whose
   `ssl.Options` cannot represent every option bit OpenSSL sets (CPython 3.11
   drops `SSL_OP_CRYPTOPRO_TLSEXT_BUG`); the cross-check now ignores those bits.
