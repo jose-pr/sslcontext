@@ -19,7 +19,7 @@ import secrets
 import ssl
 import threading
 from dataclasses import dataclass, field
-from typing import Iterable, List, Optional, Union
+from typing import Callable, Iterable, List, Optional, Tuple, Union
 
 from ._context import create_context
 from ._identity import CertificateInfo
@@ -74,13 +74,14 @@ class IssuedCertificate:
             lib.X509_free(x509)
 
 
-def _bio_bytes(lib: OpenSSL, write: "ctypes._CFuncPtr", *args: object) -> bytes:
+def _bio_bytes(lib: OpenSSL, write: Callable[..., int], *args: object) -> bytes:
     bio = lib.BIO_new(lib.BIO_s_mem())
     try:
         if write(bio, *args) != 1:
             raise SSLContextError(f"cannot encode as PEM: {drain_errors(lib)}")
         data = ctypes.c_void_p()
         size = lib.BIO_ctrl(bio, _BIO_CTRL_INFO, 0, ctypes.byref(data))
+        assert data.value is not None
         return ctypes.string_at(data.value, size)
     finally:
         lib.BIO_free(bio)
@@ -119,6 +120,7 @@ def _generate_key(lib: OpenSSL, key_type: str) -> int:
         key = ctypes.c_void_p()
         if not ok or lib.EVP_PKEY_keygen(context, ctypes.byref(key)) != 1:
             raise SSLContextError(f"key generation failed: {drain_errors(lib)}")
+        assert key.value is not None
         return key.value
     finally:
         if context:
@@ -179,7 +181,7 @@ class _Builder:
 
     def __init__(self, lib: OpenSSL, public_key: int, days: float) -> None:
         self.lib = lib
-        self.x509 = lib.X509_new()
+        self.x509: int = lib.X509_new()
         if not self.x509:
             raise MemoryError("X509_new failed")
         lib.X509_set_version(self.x509, 2)
@@ -203,7 +205,7 @@ class _Builder:
         ):
             raise ValueError(f"invalid common name: {drain_errors(self.lib)}")
 
-    def extensions(self, issuer: int, values: List[tuple]) -> None:
+    def extensions(self, issuer: int, values: List[Tuple[str, str]]) -> None:
         lib = self.lib
         context = ctypes.create_string_buffer(_X509V3_CTX_SIZE)
         lib.X509V3_set_ctx(context, issuer or self.x509, self.x509, None, None, 0)
@@ -228,13 +230,13 @@ class _Builder:
             raise SSLContextError(
                 f"signing the certificate failed: {drain_errors(lib)}"
             )
-        x509, self.x509 = self.x509, None
+        x509, self.x509 = self.x509, 0
         return x509
 
     def close(self) -> None:
         if self.x509:
             self.lib.X509_free(self.x509)
-            self.x509 = None
+            self.x509 = 0
 
 
 class CertificateAuthority:
@@ -279,10 +281,10 @@ class CertificateAuthority:
             return
         if getattr(self, "_x509", None):
             lib.X509_free(self._x509)
-            self._x509 = None
+            self._x509 = 0
         if getattr(self, "_key", None):
             lib.EVP_PKEY_free(self._key)
-            self._key = None
+            self._key = 0
 
     def __repr__(self) -> str:
         return f"<CertificateAuthority {self.info.subject!r}>"

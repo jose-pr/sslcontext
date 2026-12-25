@@ -13,7 +13,7 @@ import os
 import sys
 import threading
 from ctypes import addressof, byref, c_ulong, create_string_buffer, sizeof
-from typing import Dict, Iterator, List, Optional, Union
+from typing import Any, Dict, Iterator, List, Optional, Union
 
 from .._asn1 import DIGEST_INFO_PREFIX, ecdsa_der
 from .._identity import Identity, Padding
@@ -383,7 +383,9 @@ class PKCS11Backend(Backend):
 def _chain(leaf: bytes, pool: List[bytes]) -> List[bytes]:
     """Issuers of ``leaf`` found among the token's certificates, root excluded."""
     lib = openssl()
-    fields: Dict[bytes, dict] = {der: certificate_fields(lib, der) for der in pool}
+    fields: Dict[bytes, Dict[str, Any]] = {
+        der: certificate_fields(lib, der) for der in pool
+    }
     chain: List[bytes] = []
     current = fields.get(leaf) or certificate_fields(lib, leaf)
     while current["issuer"] != current["subject"] and len(chain) < 8:

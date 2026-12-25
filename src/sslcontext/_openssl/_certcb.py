@@ -19,7 +19,7 @@ import logging
 import ssl
 import threading
 import weakref
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from ..exceptions import CredentialError
 from ._api import OpenSSL
@@ -58,7 +58,7 @@ _CLIENT_CERT = ctypes.CFUNCTYPE(
 _pending = threading.local()
 
 
-@_CLIENT_CERT  # type: ignore[misc]
+@_CLIENT_CERT  # type: ignore[untyped-decorator]
 def _dispatch_client_cert(ssl_pointer: Optional[int], x509: Any, key: Any) -> int:
     from ._api import openssl
 
@@ -85,7 +85,7 @@ def _dispatch_client_cert(ssl_pointer: Optional[int], x509: Any, key: Any) -> in
     return 1
 
 
-@_CALLBACK  # type: ignore[misc]
+@_CALLBACK  # type: ignore[untyped-decorator]
 def _dispatch(ssl_pointer: Optional[int], argument: Optional[int]) -> int:
     with _lock:
         handler = _handlers.get(argument or 0)
@@ -134,6 +134,7 @@ def _name_der(lib: OpenSSL, name: int) -> bytes:
     length = lib.i2d_X509_NAME(name, ctypes.byref(out))
     if length <= 0:
         raise CredentialError(f"cannot encode a name: {drain_errors(lib)}")
+    assert out.value is not None
     try:
         return ctypes.string_at(out.value, length)
     finally:
@@ -142,7 +143,7 @@ def _name_der(lib: OpenSSL, name: int) -> bytes:
 
 def read_request(
     lib: OpenSSL, ssl_pointer: int
-) -> Tuple[Optional[str], List[Tuple[str, bytes]], frozenset, bool, str, bool]:
+) -> Tuple[Optional[str], List[Tuple[str, bytes]], FrozenSet[str], bool, str, bool]:
     """``(host, [(name, der)], key_types, rsa_pss_required, version, server)``
     for the request being answered on ``ssl_pointer``."""
     from ._objects import _name_text

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import socket
 import ssl
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from duho import CommandError, OutputArgs
@@ -69,7 +69,7 @@ class Probe(OutputArgs, SourceCommand):
     "Seconds to wait for the connection and each reply"
     ("--timeout",)
 
-    def target(self) -> tuple:
+    def target(self) -> Tuple[str, str, int, str]:
         text = self.url if "://" in self.url else f"tls://{self.url}"
         parts = urlsplit(text)
         if not parts.hostname:

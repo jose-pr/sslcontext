@@ -13,7 +13,7 @@ import errno
 import sys
 import threading
 from ctypes import POINTER, byref, c_size_t, c_void_p, c_wchar_p
-from typing import Callable, Iterator, List, Optional, TypeVar
+from typing import Any, Callable, Iterator, List, Optional, TypeVar
 
 from .._asn1 import ecdsa_der
 from .._identity import Identity, Padding
@@ -106,6 +106,10 @@ class _PSS_PADDING_INFO(ctypes.Structure):
 
 class _API:
     """crypt32, ncrypt and advapi32 with their signatures declared."""
+
+    crypt32: Any
+    ncrypt: Any
+    advapi32: Any
 
     def __init__(self) -> None:
         if sys.platform != "win32":
@@ -206,6 +210,8 @@ def _windows() -> _API:
 
 
 def _last_error(action: str) -> KeystoreError:
+    if sys.platform != "win32":
+        raise KeystoreError(errno.ENOSYS, "the cng backend needs Windows")
     code = ctypes.get_last_error() & 0xFFFFFFFF
     # FormatError takes a signed long: an HRESULT above 0x7FFFFFFF wraps.
     text = ctypes.FormatError(ctypes.c_long(code).value).strip()
@@ -213,6 +219,8 @@ def _last_error(action: str) -> KeystoreError:
 
 
 def _status_error(action: str, status: int) -> KeystoreError:
+    if sys.platform != "win32":
+        raise KeystoreError(errno.ENOSYS, "the cng backend needs Windows")
     code = status & 0xFFFFFFFF
     return KeystoreError(
         code, f"{action} failed: 0x{code:08X} {ctypes.FormatError(code).strip()}"
@@ -356,7 +364,7 @@ class _CNGSigner:
         if padding is not None and hash not in _CNG_HASH:
             raise SigningError(f"CNG cannot sign {hash} digests")
         if padding is Padding.PSS:
-            info: object = _PSS_PADDING_INFO(_CNG_HASH[hash], salt or 0)
+            info: Any = _PSS_PADDING_INFO(_CNG_HASH[hash], salt or 0)
             flags = _BCRYPT_PAD_PSS
         elif padding is Padding.PKCS1V15:
             info, flags = _PKCS1_PADDING_INFO(_CNG_HASH[hash]), _BCRYPT_PAD_PKCS1

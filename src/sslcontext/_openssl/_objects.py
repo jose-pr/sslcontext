@@ -7,11 +7,14 @@ Every pointer returned here is owned by the caller and must be released with
 from __future__ import annotations
 
 import ctypes
-from typing import Iterator
+from typing import TYPE_CHECKING, Any, Iterator
 
 from ..exceptions import CredentialError
 from ._api import OpenSSL
 from ._errors import drain_errors
+
+if TYPE_CHECKING:
+    import datetime
 
 __all__ = [
     "certificate_der",
@@ -36,7 +39,7 @@ class _MemoryBIO:
             raise MemoryError("BIO_new_mem_buf failed")
 
     def __enter__(self) -> int:
-        return self.pointer
+        return int(self.pointer)
 
     def __exit__(self, *exc: object) -> None:
         self._lib.BIO_free(self.pointer)
@@ -68,6 +71,7 @@ def read_certificates(lib: OpenSSL, data: bytes) -> list[int]:
 def read_private_key(lib: OpenSSL, data: bytes, password: bytes | None) -> int:
     """The private key in PEM or DER ``data``, decrypting with ``password``."""
     lib.ERR_clear_error()
+    key: int
     with _MemoryBIO(lib, data) as bio:
         if _PEM_ANY in data:
             # With no callback, OpenSSL takes the last argument as the passphrase;
@@ -137,6 +141,7 @@ def certificate_der(lib: OpenSSL, certificate: int) -> bytes:
     length = lib.i2d_X509(certificate, ctypes.byref(out))
     if length <= 0:
         raise CredentialError(f"cannot encode the certificate: {drain_errors(lib)}")
+    assert out.value is not None
     try:
         return ctypes.string_at(out.value, length)
     finally:
@@ -154,6 +159,7 @@ def _name_text(lib: OpenSSL, name: int) -> str:
         lib.X509_NAME_print_ex(bio, name, 0, _XN_FLAG_RFC2253)
         data = ctypes.c_void_p()
         size = lib.BIO_ctrl(bio, _BIO_CTRL_INFO, 0, ctypes.byref(data))
+        assert data.value is not None
         return ctypes.string_at(data.value, size).decode("utf-8", "replace")
     finally:
         lib.BIO_free(bio)
@@ -171,6 +177,7 @@ def _time(lib: OpenSSL, asn1_time: int) -> "datetime.datetime":
                 )
             data = ctypes.c_void_p()
             size = lib.BIO_ctrl(bio, _BIO_CTRL_INFO, 0, ctypes.byref(data))
+            assert data.value is not None
             text = ctypes.string_at(data.value, size).decode("ascii")
         finally:
             lib.BIO_free(bio)
@@ -191,7 +198,7 @@ def _time(lib: OpenSSL, asn1_time: int) -> "datetime.datetime":
     )
 
 
-def certificate_fields(lib: OpenSSL, der: bytes) -> dict:
+def certificate_fields(lib: OpenSSL, der: bytes) -> dict[str, Any]:
     """Subject, issuer, serial, validity and key of a DER certificate."""
     import hashlib
 

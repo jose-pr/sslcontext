@@ -201,7 +201,7 @@ class _Provider:
         )
         self._gettable_ctx = descriptor_list()
         self._ecdsa_name = self._static_string(b"ECDSA")
-        free = ctypes.cast(self._crt.free, c_void_p).value
+        free = ctypes.cast(self._crt.free, c_void_p).value or 0
 
         def keymgmt(key_type: str) -> Any:
             def query_name(operation: int) -> int | None:
@@ -356,7 +356,7 @@ class _Provider:
 
     @_guard(None)
     def _km_new(self, provctx: int) -> int | None:
-        block = self._crt.malloc(8)
+        block: int | None = self._crt.malloc(8)
         if block:
             c_uint64.from_address(block).value = 0
         return block
@@ -409,8 +409,8 @@ class _Provider:
             drain_errors(self.lib)
             return 0
         try:
-            return CFUNCTYPE(c_int, c_void_p, c_void_p)(callback)(
-                exported.value, argument
+            return int(
+                CFUNCTYPE(c_int, c_void_p, c_void_p)(callback)(exported.value, argument)
             )
         finally:
             self.lib.OSSL_PARAM_free(exported.value)
@@ -556,6 +556,7 @@ class _Provider:
             )
         else:
             padding, salt = None, None
+        assert context.hash is not None
         result = record.signer.sign(
             digest, hash=context.hash, padding=padding, salt_length=salt
         )
@@ -687,6 +688,7 @@ def make_key(lib: OpenSSL, handle: int, key_type: str) -> int:
             raise UnsupportedOpenSSLError(
                 f"cannot create a provider key: {drain_errors(lib)}"
             )
+        assert key.value is not None
         return key.value
     finally:
         lib.EVP_PKEY_CTX_free(context)

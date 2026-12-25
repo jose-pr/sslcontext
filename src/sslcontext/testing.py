@@ -46,7 +46,7 @@ class SoftwareSigner:
         self.calls: List[Tuple[str, Optional[Padding], Optional[int]]] = []
 
     def __del__(self) -> None:
-        key, self._key = getattr(self, "_key", None), None
+        key, self._key = getattr(self, "_key", None), 0
         if key:
             self._lib.EVP_PKEY_free(key)
 

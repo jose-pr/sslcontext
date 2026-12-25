@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ssl
 import weakref
-from typing import Any, Optional, Sequence, Union
+from typing import Any, List, Optional, Sequence, Union
 
 from ._identity import Identity
 from ._openssl import OpenSSL, openssl, ssl_ctx_pointer
@@ -133,7 +133,7 @@ def load_pem(
         return
     lib = openssl()
     key_data = blobs[0] if key is None else read_source(key, "key")
-    certificates: list = []
+    certificates: List[int] = []
     try:
         for blob in blobs:
             certificates.extend(read_certificates(lib, blob))
@@ -206,6 +206,7 @@ def load_identity(context: ssl.SSLContext, identity: Identity) -> None:
         handle = _keys.remember(lib, identity.signer, public, identity.label)
         try:
             record = _keys.lookup(handle)
+            assert record is not None
             key = make_private_key(lib, handle, record.key_type)
             try:
                 install(lib, context, certificates[0], certificates[1:], key)

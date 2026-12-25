@@ -26,6 +26,8 @@ def _loaded_paths() -> list[str]:
 
 
 def _windows_modules() -> list[str]:
+    if sys.platform != "win32":
+        raise OSError("the Windows module list needs Windows")
     from ctypes import wintypes
 
     psapi = ctypes.WinDLL("psapi", use_last_error=True)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ctypes
 from ctypes import c_char_p, c_size_t, c_uint, c_void_p
-from typing import Iterable
+from typing import Iterable, Literal
 
 __all__ = [
     "OSSL_PARAM",
@@ -70,9 +70,11 @@ def read_text(param: OSSL_PARAM) -> str:
     if param.data_type == PARAM_UTF8_STRING:
         return ctypes.string_at(param.data, param.data_size).split(b"\0", 1)[0].decode()
     if param.data_type == PARAM_UTF8_PTR:
-        return ctypes.cast(
-            ctypes.c_void_p.from_address(param.data).value, c_char_p
-        ).value.decode()
+        address = ctypes.c_void_p.from_address(param.data).value
+        text = ctypes.cast(address or 0, c_char_p).value
+        if text is None:
+            raise TypeError(f"{param.key!r} is a NULL string")
+        return text.decode()
     raise TypeError(f"{param.key!r} is not a string")
 
 
@@ -106,7 +108,7 @@ def write_text(param: OSSL_PARAM, value: str) -> bool:
     return True
 
 
-def _byteorder() -> str:
+def _byteorder() -> Literal["little", "big"]:
     import sys
 
     return sys.byteorder

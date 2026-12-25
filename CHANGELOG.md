@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `ssl.Options` cannot represent every option bit OpenSSL sets (CPython 3.11
   drops `SSL_OP_CRYPTOPRO_TLSEXT_BUG`); the cross-check now ignores those bits.
 
+### Changed
+
+- The package type-checks clean under `mypy --strict` for Linux, macOS and
+  Windows, so the `py.typed` marker it ships is checked in CI.
+  `rules_from_policy` is annotated `Iterable[str | Mapping[str, Any]]`.
+- A PKCS#11 module that returns no function list, or a list missing a function,
+  raises `KeystoreError` when loaded instead of a `TypeError` from ctypes.
+
 ## [2.1.2] - 2026-10-28
 
 ### Fixed
