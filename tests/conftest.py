@@ -3,12 +3,11 @@ from __future__ import annotations
 import socket
 import ssl
 import threading
-from pathlib import Path
 from typing import Iterator, NamedTuple
 
 import pytest
 
-DATA = Path(__file__).parent / "data"
+from pki import DATA
 
 #: The newest protocol the interpreter's TLS library speaks (LibreSSL 2.x: 1.2).
 TOP_VERSION = "TLSv1.3" if ssl.HAS_TLSv1_3 else "TLSv1.2"
@@ -145,8 +144,8 @@ def client_context() -> ssl.SSLContext:
 
 @pytest.fixture(scope="session")
 def short_lived_server():
-    """``(ca_pem, issued)``: a server certificate for ``localhost`` that an OS
-    verifier accepts (macOS refuses the long-lived one in ``tests/data``)."""
+    """``(ca_pem, issued)``: a server certificate for ``localhost``, issued by
+    the package's own CA, short-lived enough for an OS verifier."""
     from sslcontext.issuing import CertificateAuthority
 
     ca = CertificateAuthority.create("sslcontext test server CA")

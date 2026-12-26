@@ -8,8 +8,8 @@
 
 - `src/sslcontext/` — the package. `_openssl/` binds the libssl/libcrypto that
   the running Python's `_ssl` module loaded; nothing else touches OpenSSL.
-- `tests/` — unit tests and an in-process TLS server; `tests/data/` holds
-  committed test certificates (never real credentials).
+- `tests/` — unit tests and an in-process TLS server; `tests/pki.py`
+  generates the test certificates and keys on each run; none is committed.
 - `tests/integration/` — tests that create and remove real keystore entries.
 
 ## Environment

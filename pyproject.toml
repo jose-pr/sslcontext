@@ -27,7 +27,17 @@ dependencies = ['truststore>=0.10,<0.11; python_version >= "3.10"']
 [project.optional-dependencies]
 # The sslcontext command; only sslcontext.cli imports duho.
 cli = ["duho>=0.7.8,<0.8"]
-dev = ["black", "build", "mypy<2", "pytest", "sslcontext[cli]"]
+dev = [
+    "black",
+    "build",
+    "mypy<2",
+    "pytest",
+    "sslcontext[cli]",
+    # The test certificates are generated at test time. Windows on ARM64 has no
+    # cryptography wheel after 46.0.3 for Python below 3.11.
+    "cryptography<=46.0.3; sys_platform == 'win32' and platform_machine == 'ARM64' and python_version < '3.11'",
+    "cryptography; sys_platform != 'win32' or platform_machine != 'ARM64' or python_version >= '3.11'",
+]
 docs = ["mkdocs", "mkdocs-material", "mkdocstrings[python]"]
 
 [project.scripts]
@@ -54,7 +64,7 @@ target-version = ["py39"]
 python_version = "3.9"
 strict = true
 
-# Optional at runtime: the 3.9 type-check environment lacks both.
+# Optional at runtime: a type-check environment may lack either.
 [[tool.mypy.overrides]]
 module = ["cryptography.*", "truststore"]
 ignore_missing_imports = true

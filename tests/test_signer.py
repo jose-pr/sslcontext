@@ -126,7 +126,6 @@ def test_the_interpreter_exits_cleanly_after_signing():
     """OpenSSL's exit-time cleanup must never call back into Python."""
     source = f"""
         import ssl, sys
-        sys.path.insert(0, {str(DATA.parent)!r})
         import sslcontext
         from sslcontext.testing import software_identity
         d = {str(DATA)!r}
