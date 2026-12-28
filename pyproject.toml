@@ -22,7 +22,9 @@ classifiers = [
 ]
 # system_context(): the operating system verifies servers (truststore needs 3.10;
 # 3.9 verifies through OpenSSL over the default store).
-dependencies = ['truststore>=0.10,<0.11; python_version >= "3.10"']
+# 0.10.5: before it, concurrent handshakes through one context could leave its
+# verification switched off, and `system_context()` is meant to be shared.
+dependencies = ['truststore>=0.10.5,<0.11; python_version >= "3.10"']
 
 [project.optional-dependencies]
 # The sslcontext command; only sslcontext.cli imports duho.

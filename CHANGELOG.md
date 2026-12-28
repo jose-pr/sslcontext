@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- `truststore` 0.10.5 or later is required. With an older one, handshakes running at the
+  same time through one shared `system_context()` could leave its verification switched off.
+
 ## [2.1.3] - 2026-12-25
 
 ### Added
