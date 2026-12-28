@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.4] - 2026-12-28
+
 ### Security
 
 - `truststore` 0.10.5 or later is required. With an older one, handshakes running at the
