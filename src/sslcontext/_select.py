@@ -435,6 +435,8 @@ class ClientCertificateSelector:
 
 
 def _release(prepared: Dict[str, _Prepared]) -> None:
+    if not prepared:
+        return
     from ._openssl import openssl
     from ._openssl._keys import forget
 

@@ -103,6 +103,13 @@ def _linked_names(module_path: str) -> set[str]:
     return {name.decode("ascii", "replace").lower() for name in names}
 
 
+def _is_linked(path: str, linked: set[str]) -> bool:
+    # The mapped file can carry more of the version than the linked name:
+    # libssl.so.3 is a link to libssl.so.3.5.7 on Fedora.
+    name = os.path.basename(path).lower()
+    return any(name == link or name.startswith(link + ".") for link in linked)
+
+
 def _pick(paths: list[str], stem: str, linked: set[str]) -> str | None:
     # libcrypto-3-arm64.dll, libcrypto-1_1.dll, libcrypto.so.3, libcrypto.3.dylib
     candidates = []
@@ -115,7 +122,7 @@ def _pick(paths: list[str], stem: str, linked: set[str]) -> str | None:
     # Several copies can be mapped (macOS frameworks load the system's own);
     # the one _ssl was linked against wins.
     for path in candidates:
-        if os.path.basename(path).lower() in linked:
+        if _is_linked(path, linked):
             return path
     return candidates[0] if candidates else None
 
@@ -129,18 +136,29 @@ def find_libraries() -> tuple[ctypes.CDLL, ctypes.CDLL]:
     import _ssl  # noqa: F401  (maps the libraries into the process)
 
     paths = _loaded_paths()
-    linked = _linked_names(_ssl.__file__)
+    module_path: str | None = getattr(_ssl, "__file__", None)
+    if module_path is not None:
+        linked = _linked_names(module_path)
+    else:
+        # _ssl is built into the interpreter: only a library the interpreter
+        # itself names is ssl's, any other copy belongs to somebody else.
+        linked = _linked_names(sys.executable)
+        for path in paths:
+            if os.path.basename(path).lower().startswith("libpython"):
+                linked |= _linked_names(path)
+        paths = [path for path in paths if _is_linked(path, linked)]
     ssl_path = _pick(paths, "libssl", linked)
     crypto_path = _pick(paths, "libcrypto", linked)
     if ssl_path and crypto_path:
         libssl, libcrypto = ctypes.CDLL(ssl_path), ctypes.CDLL(crypto_path)
     else:
         # A statically linked _ssl exports OpenSSL from its own module, if at all.
-        module = ctypes.CDLL(_ssl.__file__)
+        module = ctypes.CDLL(module_path) if module_path is not None else None
         if not hasattr(module, "SSL_CTX_new") or not hasattr(module, "EVP_PKEY_new"):
             raise UnsupportedOpenSSLError(
                 "the interpreter's OpenSSL is linked statically and does not export its symbols"
             )
+        assert module is not None
         libssl = libcrypto = module
     libcrypto.OpenSSL_version_num.restype = ctypes.c_ulong
     if libcrypto.OpenSSL_version_num() != ssl.OPENSSL_VERSION_NUMBER:

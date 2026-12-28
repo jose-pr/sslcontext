@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `truststore` 0.10.5 or later is required. With an older one, handshakes running at the
   same time through one shared `system_context()` could leave its verification switched off.
 
+### Fixed
+
+- On a Python with OpenSSL built in and hidden (uv's builds), what needs OpenSSL itself raises
+  `UnsupportedOpenSSLError`, as documented, instead of `AttributeError`.
+  `system_context(selector=False)` works there.
+
 ## [2.1.3] - 2026-12-25
 
 ### Added
